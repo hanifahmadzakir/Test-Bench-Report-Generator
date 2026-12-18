@@ -125,20 +125,33 @@ func getPersistentClient(ctx context.Context, s models.Settings) (*opcua.Client,
 		policyURI = "http://opcfoundation.org/UA/SecurityPolicy#None"
 	}
 
-	endpoints, err := opcua.GetEndpoints(ctx, s.OpcUaAddress)
+endpoints, err := opcua.GetEndpoints(ctx, s.OpcUaAddress)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get endpoints: %w", err)
 	}
 
+	// 1. Try to select the configured policy/mode
 	ep, err := opcua.SelectEndpoint(endpoints, policyURI, mode)
 	if err != nil || ep == nil {
+		// Fallback: If strict matching fails, pick the first available endpoint matching the security mode
+		for _, e := range endpoints {
+			if e.SecurityMode == mode {
+				ep = e
+				break
+			}
+		}
+	}
+
+	if ep == nil {
 		return nil, fmt.Errorf("failed to find suitable endpoint for policy %s and mode %v", policyURI, mode)
 	}
 
+	// Always override the endpoint URL to use the configured address (handles hostname/IP mismatches)
 	ep.EndpointURL = s.OpcUaAddress
 
 	opts := []opcua.Option{
 		opcua.ApplicationURI("urn:TestBenchApp:GoClient"),
+		opcua.SecurityMode(mode),
 	}
 
 	if mode != ua.MessageSecurityModeNone {
@@ -149,7 +162,8 @@ func getPersistentClient(ctx context.Context, s models.Settings) (*opcua.Client,
 		opts = append(opts, opcua.Certificate(cert), opcua.PrivateKey(privKey))
 	}
 
-	if s.OpcUaUsername != "" {
+	// Treat "Anonymous" or empty string as Anonymous authentication
+	if s.OpcUaUsername != "" && s.OpcUaUsername != "Anonymous" {
 		opts = append(opts, opcua.SecurityFromEndpoint(ep, ua.UserTokenTypeUserName))
 		opts = append(opts, opcua.AuthUsername(s.OpcUaUsername, s.OpcUaPassword))
 	} else {

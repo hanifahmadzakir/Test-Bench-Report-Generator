@@ -65,7 +65,11 @@ async function discardDraft() {
     <div class="content-area">
       <Topbar @toggle-sidebar="sidebarCollapsed = !sidebarCollapsed" />
       <main class="page-content">
-        <router-view />
+        <router-view v-slot="{ Component }">
+          <keep-alive include="RecordsView">
+            <component :is="Component" />
+          </keep-alive>
+        </router-view>
       </main>
     </div>
 

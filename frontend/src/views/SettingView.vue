@@ -370,17 +370,20 @@ function isLiveNode(key) {
 
 async function pollLiveTelemetry() {
   try {
-    const res = await fetchOpcData()
+    const res = await api.get("/opcua/data")
     if (res.data) {
+      // If we are actively receiving telemetry data, we are connected
+      isConnected.value = true
+
       const d = res.data
-      liveValues.pressure_1 = d.pressure != null ? Number(d.pressure).toFixed(1) : "-"
+      liveValues.pressure_1 = d.pressure_1 != null ? Number(d.pressure_1).toFixed(1) : "-"
       liveValues.pressure_2 = d.pressure_2 != null ? Number(d.pressure_2).toFixed(1) : "-"
-      liveValues.flow_1 = d.flow != null ? Number(d.flow).toFixed(1) : "-"
+      liveValues.flow_1 = d.flow_1 != null ? Number(d.flow_1).toFixed(1) : "-"
       liveValues.flow_2 = d.flow_2 != null ? Number(d.flow_2).toFixed(1) : "-"
       liveValues.oil_temp = d.oil_temp != null ? Number(d.oil_temp).toFixed(1) : "-"
 
-      liveValues.command_1 = d.command != null ? Number(d.command).toFixed(1) : "-"
-      liveValues.feedback_1 = d.feedback != null ? Number(d.feedback).toFixed(1) : "-"
+      liveValues.command_1 = d.command_1 != null ? Number(d.command_1).toFixed(1) : "-"
+      liveValues.feedback_1 = d.feedback_1 != null ? Number(d.feedback_1).toFixed(1) : "-"
 
       for (let ch = 2; ch <= 6; ch++) {
         liveValues[`command_${ch}`] = d[`command_${ch}`] != null ? Number(d[`command_${ch}`]).toFixed(1) : "-"
@@ -442,6 +445,8 @@ async function saveSettings() {
       detail: "OPC UA connection and node mapping updated.",
       life: 2500,
     })
+    // Immediately check status with the newly saved parameters
+    await pollLiveTelemetry()
   } catch (err) {
     toast.add({
       severity: "error",
@@ -832,4 +837,4 @@ onBeforeUnmount(() => {
   color: var(--text-muted);
   line-height: 1.4;
 }
-</style>
+</style>
